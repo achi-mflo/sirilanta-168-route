@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ferry Admin API v1 — Integration Guide</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Segoe UI"', 'system-ui', 'sans-serif'],
+            mono: ['Consolas', 'Monaco', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eff8ff',
+              100: '#dbeefe',
+              500: '#0b6bcb',
+              600: '#0958a8',
+              700: '#074784',
+              900: '#0c2d4a',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    html { scroll-behavior: smooth; }
+    pre { white-space: pre-wrap; word-break: break-word; }
+    .method-get { background: #059669; }
+    .method-post { background: #2563eb; }
+    .sidebar-link.active { background: #dbeefe; color: #074784; font-weight: 600; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+  <div class="min-h-screen lg:flex">
+    <!-- Sidebar -->
+    <aside class="lg:w-72 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-200 overflow-y-auto z-20">
+      <div class="p-5 border-b border-slate-200">
+        <p class="text-xs uppercase tracking-widest text-brand-500 font-semibold">Ferry Admin</p>
+        <h1 class="text-lg font-bold text-brand-900 mt-1">API v1 Guide</h1>
+        <p class="text-xs text-slate-500 mt-1">Standalone documentation</p>
+      </div>
+      <nav class="p-3 text-sm space-y-0.5" id="sidebar">
+        <a href="#overview" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Overview</a>
+        <a href="#auth" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Authentication</a>
+        <a href="#conventions" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Conventions</a>
+        <a href="#flow" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Booking Flow</a>
+        <a href="#user" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">User</a>
+        <a href="#station" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Station</a>
+        <a href="#route" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Route</a>
+        <a href="#booking" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Booking</a>
+        <a href="#payment" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Payment</a>
+        <a href="#errors" class="sidebar-link block px-3 py-2 rounded-md text-slate-600 hover:bg-brand-50">Error Codes</a>
+      </nav>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 lg:ml-72">
+      <header class="bg-brand-900 text-white px-6 py-10 lg:px-12">
+        <p class="text-brand-100 text-sm mb-2">Integration Documentation</p>
+        <h2 class="text-3xl lg:text-4xl font-bold tracking-tight">Ferry Admin REST API <span class="text-brand-100">v1</span></h2>
+        <p class="mt-3 max-w-2xl text-brand-100 text-sm leading-relaxed">
+          Complete reference for public agent-facing endpoints under <code class="bg-white/10 px-1.5 py-0.5 rounded">/api/v1</code>.
+          This file is self-contained — open it in any browser or host it anywhere.
+        </p>
+        <div class="mt-5 flex flex-wrap gap-2 text-xs">
+          <span class="bg-white/10 px-3 py-1 rounded-full">Base path: /api/v1</span>
+          <span class="bg-white/10 px-3 py-1 rounded-full">Auth: X-API-KEY</span>
+          <span class="bg-white/10 px-3 py-1 rounded-full">Format: JSON</span>
+        </div>
+      </header>
+
+      <div class="px-6 py-10 lg:px-12 max-w-5xl space-y-16">
+
+        <!-- Overview -->
+        <section id="overview">
+          <h3 class="text-2xl font-bold text-brand-900 mb-4">1. Overview</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">
+            The Ferry Admin API allows authorized agents to search ferry routes, create bookings, complete payments,
+            and retrieve user or station data needed for the booking flow.
+          </p>
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+            <h4 class="font-semibold text-slate-800 mb-2">Base URL</h4>
+            <pre class="font-mono text-sm bg-slate-900 text-green-300 rounded-lg p-4">https://{your-domain}/api/v1</pre>
+            <p class="text-sm text-slate-500 mt-3">Replace <code>{your-domain}</code> with your production or staging host (e.g. <code>localhost:8001</code> for local).</p>
+          </div>
+        </section>
+
+        <!-- Auth -->
+        <section id="auth">
+          <h3 class="text-2xl font-bold text-brand-900 mb-4">2. Authentication</h3>
+          <p class="text-slate-600 leading-relaxed mb-4">
+            Every request under <code>/api/v1</code> must include an agent API key in the HTTP header.
+            The key must belong to an active agent with API access enabled (<code>is_use_api = Y</code>, <code>isactive = Y</code>).
+          </p>
+          <div class="overflow-x-auto mb-4">
+            <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+              <thead class="bg-slate-100 text-left">
+                <tr>
+                  <th class="px-4 py-3 font-semibold">Header</th>
+                  <th class="px-4 py-3 font-semibold">Required</th>
+                  <th class="px-4 py-3 font-semibold">Description</th>
+                </tr>
+              </thead>
+              <tbody class="bg-white">
+                <tr class="border-t border-slate-200">
+                  <td class="px-4 py-3 font-mono text-brand-600">X-API-KEY</td>
+                  <td class="px-4 py-3">Yes</td>
+                  <td class="px-4 py-3">Agent API key issued by Ferry Admin</td>
+                </tr>
+                <tr class="border-t border-slate-200">
+                  <td class="px-4 py-3 font-mono text-brand-600">Content-Type</td>
+                  <td class="px-4 py-3">For POST</td>
+                  <td class="px-4 py-3"><code>application/json</code></td>
+                </tr>
+                <tr class="border-t border-slate-200">
+                  <td class="px-4 py-3 font-mono text-brand-600">Accept</td>
+                  <td class="px-4 py-3">Recommended</td>
+                  <td class="px-4 py-3"><code>application/json</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <h4 class="font-semibold mb-2">Example request headers</h4>
+          <pre class="font-mono text-sm bg-slate-900 text-green-300 rounded-lg p-4 mb-4">X-API-KEY: your-agent-api-key-here
+Content-Type: application/json
+Accept: application/json</pre>
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <p class="text-xs font-semibold text-amber-700 mb-1">401 Unauthorized</p>
+              <pre class="font-mono text-xs bg-slate-50 p-3 rounded border">{
+  "message": "API key is required"
+}</pre>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-4">
+              <p class="text-xs font-semibold text-red-700 mb-1">403 Forbidden</p>
+              <pre class="font-mono text-xs bg-slate-50 p-3 rounded border">{
+  "message": "Invalid or inactive API key"
+}</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- Conventions -->
+        <section id="conventions">
+          <h3 class="text-2xl font-bold text-brand-900 mb-4">3. Conventions</h3>
+          <div class="grid md:grid-cols-2 gap-4 mb-6">
+            <div class="bg-white border border-slate-200 rounded-xl p-5">
+              <h4 class="font-semibold mb-2">Typical success envelope</h4>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-3">{
+  "success": true,
+  "code": "XX-S-0001",
+  "message": "…",
+  "data": { }
+}</pre>
+            </div>
+            <div class="bg-white border border-slate-200 rounded-xl p-5">
+              <h4 class="font-semibold mb-2">Typical error envelope</h4>
+              <pre class="font-mono text-xs bg-slate-900 text-red-300 rounded-lg p-3">{
+  "success": false,
+  "code": "XX-E-1001",
+  "message": "…",
+  "errors": { },
+  "error": "…"
+}</pre>
+            </div>
+          </div>
+          <h4 class="font-semibold mb-2">Booking status values</h4>
+          <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1 mb-4">
+            <li><code>DR</code> — Draft (created, awaiting payment; expires after ~15 minutes)</li>
+            <li><code>CO</code> — Completed / paid (ticket issued)</li>
+            <li><code>VO</code> — Void / canceled</li>
+          </ul>
+          <h4 class="font-semibold mb-2">Trip type values</h4>
+          <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1 mb-4">
+            <li><code>O</code> — One way</li>
+            <li><code>R</code> — Round trip</li>
+            <li><code>M</code> — Multi-leg / multi-route</li>
+          </ul>
+          <h4 class="font-semibold mb-2">Payment condition values (booking detail)</h4>
+          <ul class="list-disc pl-5 text-sm text-slate-600 space-y-1">
+            <li><code>credit-card</code> — Pay by card (default / no sales partner)</li>
+            <li><code>wallet</code> — Deduct from sales-partner wallet (type <code>agent</code>)</li>
+            <li><code>credit</code> — Charge against sales-partner credit limit (type <code>broker</code>)</li>
+            <li><code>credit-card-cash</code> — Card or cash (type <code>employee</code>)</li>
+            <li><code>reject</code> — Payment not allowed; see <code>reject_reason</code></li>
+          </ul>
+        </section>
+
+        <!-- Flow -->
+        <section id="flow">
+          <h3 class="text-2xl font-bold text-brand-900 mb-4">4. Recommended Booking Flow</h3>
+          <ol class="space-y-3 text-sm text-slate-700">
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>1.</strong> Get departure stations → <code>GET /station/departure</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>2.</strong> Get destination stations → <code>GET /station/destination?depart_station={id}</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>3.</strong> Search available routes → <code>GET /route?depart_station=…&amp;dest_station=…&amp;departdate=…</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>4.</strong> (Optional) Load user / sales partner → <code>GET /user/{id}</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>5.</strong> Create booking → <code>POST /booking/create</code> (status <code>DR</code>)</li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>6.</strong> Check payment condition → <code>GET /booking/{invoiceno}</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>7.</strong> Complete payment → <code>POST /booking/complete</code></li>
+            <li class="bg-white border border-slate-200 rounded-lg px-4 py-3"><strong>8.</strong> Or cancel → <code>POST /booking/cancel</code></li>
+          </ol>
+        </section>
+
+        <!-- ===================== USER ===================== -->
+        <section id="user" class="space-y-8">
+          <h3 class="text-2xl font-bold text-brand-900 border-b border-slate-200 pb-3">6. User</h3>
+
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/user/{id}</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">
+                Retrieve a user belonging to the authenticated agent, including nested agent, sales partner,
+                agent account (wallet/credit), broker point, and station.
+              </p>
+              <h5 class="font-semibold">Path parameters</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Description</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">id</td><td class="px-3 py-2">integer</td><td class="px-3 py-2">User ID</td></tr>
+                </tbody>
+              </table>
+              <h5 class="font-semibold">Example request</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/user/62
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "US-S-0001",
+  "message": "User retrieved successfully",
+  "data": {
+    "id": 62,
+    "name": "Somchai Broker",
+    "email": "somchai@example.com",
+    "role": "agent",
+    "station_id": "uuid-station",
+    "agent_id": "01990f86-997d-714c-a471-4448ac3b9162",
+    "sales_partner_id": "uuid-sales-partner",
+    "agent": {
+      "id": "01990f86-997d-714c-a471-4448ac3b9162",
+      "name": "Demo Agent Co., Ltd.",
+      "code": "DEMO",
+      "type": "agent",
+      "site_url": "https://booking.example.com",
+      "isactive": "Y"
+    },
+    "sales_partner": {
+      "id": "uuid-sales-partner",
+      "name": "Island Broker",
+      "code": "BRK01",
+      "type": "broker",
+      "isactive": "Y",
+      "agent_id": "01990f86-997d-714c-a471-4448ac3b9162",
+      "agent_account": {
+        "id": "uuid-account",
+        "type": "broker",
+        "wallet_balance": 0,
+        "credit_balance": 15000,
+        "credit_limit": 100000
+      },
+      "broker_point": {
+        "id": "uuid-point",
+        "balance": 120
+      }
+    },
+    "station": {
+      "id": "uuid-station",
+      "name_en": "Phuket",
+      "name_th": "ภูเก็ต",
+      "nickname": "HKT"
+    }
+  }
+}</pre>
+              <h5 class="font-semibold">Error <span class="text-red-600">(404)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-red-300 rounded-lg p-4">{
+  "success": false,
+  "code": "US-E-1001",
+  "message": "User not found"
+}</pre>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== STATION ===================== -->
+        <section id="station" class="space-y-8">
+          <h3 class="text-2xl font-bold text-brand-900 border-b border-slate-200 pb-3">7. Station</h3>
+
+          <!-- List all -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/station</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">List all active stations.</p>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "ST-S-0001",
+  "message": "Get Station successfully",
+  "data": [
+    {
+      "id": "uuid-station-1",
+      "name": "Phuket",
+      "name_th": "ภูเก็ต",
+      "piername": "Rassada Pier",
+      "piername_th": "ท่าเรือรัษฎา",
+      "nickname": "HKT",
+      "type": "pier"
+    }
+  ]
+}</pre>
+            </div>
+          </article>
+
+          <!-- Departure -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/station/departure</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Departure stations available for the authenticated agent’s routes.</p>
+              <h5 class="font-semibold">Query parameters</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Description</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">group</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Pass <code>Y</code> to group stations by tag/section</td></tr>
+                </tbody>
+              </table>
+              <h5 class="font-semibold">Example request</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/station/departure?group=Y
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response (grouped) <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "ST-S-0001",
+  "message": "Station list retrieved successfully",
+  "data": {
+    "Phuket Area": {
+      "sections": {
+        "name": "Phuket Area",
+        "name_th": "โซนภูเก็ต",
+        "icon": "phuket.png",
+        "badge_text": "Popular"
+      },
+      "stations": [
+        {
+          "id": "uuid-station-1",
+          "name": "Phuket",
+          "name_th": "ภูเก็ต",
+          "piername": "Rassada Pier",
+          "piername_th": "ท่าเรือรัษฎา",
+          "nickname": "HKT",
+          "type": "pier",
+          "st_sort": 1
+        }
+      ]
+    }
+  }
+}</pre>
+            </div>
+          </article>
+
+          <!-- Destination -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/station/destination</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Destination stations reachable from a selected departure station.</p>
+              <h5 class="font-semibold">Query parameters</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Description</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">depart_station</td><td class="px-3 py-2">string (UUID)</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Departure station ID</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">group</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Pass <code>Y</code> to group by tag</td></tr>
+                </tbody>
+              </table>
+              <h5 class="font-semibold">Example request</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/station/destination?depart_station=uuid-station-1&amp;group=Y
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "ST-S-0001",
+  "msg": "Station list retrieved successfully",
+  "depart_station": "uuid-station-1",
+  "data": [
+    {
+      "id": "uuid-station-2",
+      "name": "Koh Phi Phi",
+      "name_th": "เกาะพีพี",
+      "piername": "Tonsai Pier",
+      "piername_th": "ท่าเรือต้นไทร",
+      "nickname": "PP",
+      "type": "island"
+    }
+  ]
+}</pre>
+            </div>
+          </article>
+
+          <!-- Get one -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/station/{id}</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Get a single active station by ID.</p>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/station/uuid-station-1
+X-API-KEY: your-agent-api-key-here</pre>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== ROUTE ===================== -->
+        <section id="route" class="space-y-8">
+          <h3 class="text-2xl font-bold text-brand-900 border-b border-slate-200 pb-3">8. Route</h3>
+
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/route</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">
+                Search available ferry departures for the authenticated agent.
+                Filters by seats, schedule availability, close time, and (for today) departures at least 30 minutes ahead.
+              </p>
+              <h5 class="font-semibold">Query parameters</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Description</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">depart_station</td><td class="px-3 py-2">UUID</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Departure station ID</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">dest_station</td><td class="px-3 py-2">UUID</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Destination station ID</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">departdate</td><td class="px-3 py-2">date (Y-m-d)</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Travel date; defaults to today</td></tr>
+                </tbody>
+              </table>
+              <h5 class="font-semibold">Example request</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/route?depart_station=uuid-station-1&amp;dest_station=uuid-station-2&amp;departdate=2026-08-01
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "RT-S-0001",
+  "message": "Route list retrieved successfully",
+  "params": {
+    "depart_station": "uuid-station-1",
+    "dest_station": "uuid-station-2",
+    "departdate": "2026-08-01"
+  },
+  "data": [
+    {
+      "id": "uuid-sub-route-1",
+      "departure_time": "09:00",
+      "arrival_time": "10:30",
+      "departure_timezone": "Asia/Bangkok",
+      "arrival_timezone": "Asia/Bangkok",
+      "boat_type": "Speedboat",
+      "seatamt": 28,
+      "description": "Direct ferry",
+      "description_2": null,
+      "departure_station": {
+        "id": "uuid-station-1",
+        "name": "Phuket",
+        "name_th": "ภูเก็ต",
+        "piername": "Rassada Pier",
+        "piername_th": "ท่าเรือรัษฎา",
+        "nickname": "HKT",
+        "type": "pier"
+      },
+      "destination_station": {
+        "id": "uuid-station-2",
+        "name": "Koh Phi Phi",
+        "name_th": "เกาะพีพี",
+        "piername": "Tonsai Pier",
+        "piername_th": "ท่าเรือต้นไทร",
+        "nickname": "PP",
+        "type": "island"
+      },
+      "prices": {
+        "regular_subtotal": 1200,
+        "child_subtotal": 900,
+        "infant_subtotal": 0,
+        "regular_discount": 100,
+        "child_discount": 50,
+        "infant_discount": 0,
+        "regular": 1100,
+        "child": 850,
+        "infant": 0
+      },
+      "icons": [
+        "https://{domain}/images/icon-route/ico-wifi.png"
+      ]
+    }
+  ]
+}</pre>
+              <p class="text-slate-500 text-xs">Use <code>data[].id</code> (sub-route ID) and <code>prices.regular / child / infant</code> when creating a booking.</p>
+            </div>
+          </article>
+
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/route/{id}</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Get a single sub-route detail with agent-specific pricing. Path <code>{id}</code> is the sub-route UUID.</p>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/route/uuid-sub-route-1
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "RT-S-0001",
+  "message": "Route list retrieved successfully",
+  "data": {
+    "id": "uuid-sub-route-1",
+    "departure_time": "09:00",
+    "arrival_time": "10:30",
+    "departure_timezone": "Asia/Bangkok",
+    "arrival_timezone": "Asia/Bangkok",
+    "boat_type": "Speedboat",
+    "seatamt": 40,
+    "departure_station": { "id": "uuid-station-1", "name": "Phuket", "name_th": "ภูเก็ต", "piername": "Rassada Pier", "piername_th": "ท่าเรือรัษฎา", "nickname": "HKT", "type": "pier" },
+    "destination_station": { "id": "uuid-station-2", "name": "Koh Phi Phi", "name_th": "เกาะพีพี", "piername": "Tonsai Pier", "piername_th": "ท่าเรือต้นไทร", "nickname": "PP", "type": "island" },
+    "prices": {
+      "regular_subtotal": 1200,
+      "child_subtotal": 900,
+      "infant_subtotal": 0,
+      "regular_discount": 100,
+      "child_discount": 50,
+      "infant_discount": 0,
+      "regular": 1100,
+      "child": 850,
+      "infant": 0
+    },
+    "description": "Direct ferry",
+    "description_2": null
+  }
+}</pre>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== BOOKING ===================== -->
+        <section id="booking" class="space-y-8">
+          <h3 class="text-2xl font-bold text-brand-900 border-b border-slate-200 pb-3">9. Booking</h3>
+
+          <!-- List -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/booking</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">List bookings for the authenticated agent filtered by departure date range.</p>
+              <h5 class="font-semibold">Query parameters</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Name</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Description</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">start_date</td><td class="px-3 py-2">date</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Start of departdate range</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">end_date</td><td class="px-3 py-2">date</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">End of departdate range</td></tr>
+                </tbody>
+              </table>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/booking?start_date=2026-08-01&amp;end_date=2026-08-31
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(201)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "message": "",
+  "data": [
+    {
+      "id": "uuid-booking",
+      "departdate": "2026-08-01",
+      "created_at": "2026-07-27T10:00:00.000000Z",
+      "adult_passenger": 2,
+      "child_passenger": 0,
+      "infant_passenger": 0,
+      "totalamt": 2200,
+      "subtotal": 0,
+      "discount": 100,
+      "status": "CO",
+      "invoiceno": "BK26080001",
+      "ticketno": "TK26080001"
+    }
+  ]
+}</pre>
+            </div>
+          </article>
+
+          <!-- Create -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-post text-white text-xs font-bold px-2.5 py-1 rounded">POST</span>
+              <code class="text-sm font-mono">/api/v1/booking/create</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">
+                Create a draft booking (<code>status = DR</code>). Booking expires in approximately 15 minutes if not completed.
+                If <code>user_id</code> is provided and that user has a sales partner, <code>sales_partner_id</code> is attached automatically.
+              </p>
+              <h5 class="font-semibold">Body fields</h5>
+              <div class="overflow-x-auto">
+                <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden min-w-[640px]">
+                  <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Field</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Notes</th></tr></thead>
+                  <tbody class="bg-white">
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">departdate</td><td class="px-3 py-2">date</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Must be today or later</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">adult_passenger</td><td class="px-3 py-2">integer 1–20</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Adult count</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">child_passenger</td><td class="px-3 py-2">integer 0–20</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Default 0</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">infant_passenger</td><td class="px-3 py-2">integer 0–20</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Default 0</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">user_id</td><td class="px-3 py-2">integer</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Links sales partner if present</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">trip_type</td><td class="px-3 py-2">O|R|M</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Default <code>O</code></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">discount</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Optional discount amount</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">note</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Internal note</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">book_channel</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Default <code>API</code></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">ispremiumflex</td><td class="px-3 py-2">Y|N</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Default <code>N</code></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">referenceno</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Your external reference</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers</td><td class="px-3 py-2">array</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">At least 1 passenger</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].fullname</td><td class="px-3 py-2">string</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Passenger full name</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].type</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">e.g. <code>ADULT</code>, <code>CHILD</code>, <code>INFANT</code></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].email</td><td class="px-3 py-2">email</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Used for ticket email when completed</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].passportno</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2"></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].mobile</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2"></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">customers[].country</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2"></td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes</td><td class="px-3 py-2">array</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">At least 1 route leg</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes[].id</td><td class="px-3 py-2">UUID</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Sub-route ID from route search</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes[].traveldate</td><td class="px-3 py-2">date</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Travel date for this leg</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes[].price</td><td class="px-3 py-2">number</td><td class="px-3 py-2">Yes*</td><td class="px-3 py-2">Adult total price for this leg</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes[].child_price</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Child total price</td></tr>
+                    <tr class="border-t"><td class="px-3 py-2 font-mono">routes[].infant_price</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Infant total price</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <h5 class="font-semibold">Example request body</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">POST /api/v1/booking/create
+X-API-KEY: your-agent-api-key-here
+Content-Type: application/json
+
+{
+  "departdate": "2026-08-01",
+  "adult_passenger": 2,
+  "child_passenger": 0,
+  "infant_passenger": 0,
+  "user_id": 62,
+  "trip_type": "O",
+  "book_channel": "API",
+  "referenceno": "EXT-ORDER-1001",
+  "note": "Window seats preferred",
+  "customers": [
+    {
+      "fullname": "John Smith",
+      "type": "ADULT",
+      "email": "john@example.com",
+      "mobile": "+66812345678",
+      "passportno": "AB1234567",
+      "country": "Thailand",
+      "title": "Mr"
+    },
+    {
+      "fullname": "Jane Smith",
+      "type": "ADULT",
+      "email": "jane@example.com",
+      "country": "Thailand"
+    }
+  ],
+  "routes": [
+    {
+      "id": "uuid-sub-route-1",
+      "traveldate": "2026-08-01",
+      "price": 2200,
+      "child_price": 0,
+      "infant_price": 0
+    }
+  ]
+}</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(201)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "BK-S-0001",
+  "message": "Booking created successfully, please request to complete payment.",
+  "data": {
+    "booking_id": "019abcde-1234-5678-9abc-def012345678",
+    "invoiceno": "BK26080099",
+    "status": "DR",
+    "total_passengers": 2,
+    "created_at": "2026-07-27T14:00:00+00:00",
+    "expires_at": "2026-07-27T14:15:00+00:00",
+    "qrcode_url": "https://booking.example.com/b/BK26080099"
+  }
+}</pre>
+              <h5 class="font-semibold">Validation error <span class="text-red-600">(400)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-red-300 rounded-lg p-4">{
+  "success": false,
+  "code": "BK-E-1001",
+  "message": "Invalid booking data",
+  "errors": {
+    "departdate": ["The departdate field is required."],
+    "customers": ["The customers field is required."]
+  }
+}</pre>
+            </div>
+          </article>
+
+          <!-- Show -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/booking/{invoiceno}</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">
+                Get booking detail by invoice number (or booking UUID). Includes customers, routes, payments,
+                and <code>payment_condition</code> / <code>reject_reason</code> based on linked sales partner.
+              </p>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/booking/BK26080099
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "BK-S-0004",
+  "message": "Booking detail retrieved successfully",
+  "data": {
+    "id": "019abcde-1234-5678-9abc-def012345678",
+    "departdate": "2026-08-01",
+    "adult_passenger": 2,
+    "child_passenger": 0,
+    "infant_passenger": 0,
+    "totalamt": 2200,
+    "subtotal": 0,
+    "discount": 100,
+    "ispayment": "N",
+    "trip_type": "O",
+    "note": "Window seats preferred",
+    "status": "DR",
+    "invoiceno": "BK26080099",
+    "referenceno": "EXT-ORDER-1001",
+    "complete_date": null,
+    "cancel_date": null,
+    "reason": null,
+    "qrcode_url": "https://booking.example.com/b/BK26080099",
+    "agent_id": "01990f86-997d-714c-a471-4448ac3b9162",
+    "sales_partner_id": "uuid-sales-partner",
+    "user_id": 62,
+    "user_name": "Somchai Broker",
+    "payment_condition": "credit",
+    "reject_reason": null,
+    "customers": [
+      {
+        "id": "uuid-customer",
+        "fullname": "John Smith",
+        "type": "ADULT",
+        "passportno": "AB1234567",
+        "email": "john@example.com",
+        "mobile": "+66812345678",
+        "mobile_th": null,
+        "other_contact": null,
+        "country": "Thailand"
+      }
+    ],
+    "routes": [
+      {
+        "id": "uuid-sub-route-1",
+        "departure_time": "09:00",
+        "arrival_time": "10:30",
+        "departure_timezone": "Asia/Bangkok",
+        "arrival_timezone": "Asia/Bangkok",
+        "boat_type": "Speedboat",
+        "departure_station": { "id": "uuid-station-1", "name": "Phuket", "name_th": "ภูเก็ต", "piername": "Rassada Pier", "piername_th": "ท่าเรือรัษฎา", "nickname": "HKT", "type": "pier" },
+        "destination_station": { "id": "uuid-station-2", "name": "Koh Phi Phi", "name_th": "เกาะพีพี", "piername": "Tonsai Pier", "piername_th": "ท่าเรือต้นไทร", "nickname": "PP", "type": "island" }
+      }
+    ],
+    "payments": [
+      {
+        "id": "uuid-payment",
+        "payment_method": "CASH",
+        "totalamt": 2200
+      }
+    ]
+  }
+}</pre>
+              <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-amber-900 text-xs leading-relaxed">
+                <strong>Reject example:</strong> when wallet/credit is insufficient, <code>payment_condition</code> becomes
+                <code>"reject"</code> and <code>reject_reason</code> may be
+                <code>"Insufficient wallet balance for this booking"</code>,
+                <code>"Credit limit exceeded for this booking"</code>, or
+                <code>"Agent account not found"</code>.
+              </div>
+            </div>
+          </article>
+
+          <!-- Complete -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-post text-white text-xs font-bold px-2.5 py-1 rounded">POST</span>
+              <code class="text-sm font-mono">/api/v1/booking/complete</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Mark booking as paid/completed, update payment, and generate ticket number.</p>
+              <h5 class="font-semibold">Body fields</h5>
+              <table class="w-full text-sm border border-slate-200 rounded-lg overflow-hidden">
+                <thead class="bg-slate-50 text-left"><tr><th class="px-3 py-2">Field</th><th class="px-3 py-2">Type</th><th class="px-3 py-2">Required</th><th class="px-3 py-2">Notes</th></tr></thead>
+                <tbody>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">invoiceno</td><td class="px-3 py-2">string</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">Booking invoice number</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">payment_method</td><td class="px-3 py-2">string</td><td class="px-3 py-2">Yes</td><td class="px-3 py-2">e.g. <code>CREDIT_CARD</code>, <code>WALLET</code>, <code>CREDIT</code>, <code>CASH</code></td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">note</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2"></td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">referenceno</td><td class="px-3 py-2">string</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Payment gateway / external ref</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">agent_id</td><td class="px-3 py-2">UUID</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Override agent context when needed</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">feeamt</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Payment fee</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">discount</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Payment discount</td></tr>
+                  <tr class="border-t"><td class="px-3 py-2 font-mono">paidamt</td><td class="px-3 py-2">number</td><td class="px-3 py-2">No</td><td class="px-3 py-2">Amount paid (stored as payment totalamt)</td></tr>
+                </tbody>
+              </table>
+              <h5 class="font-semibold">Example request</h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">POST /api/v1/booking/complete
+X-API-KEY: your-agent-api-key-here
+Content-Type: application/json
+
+{
+  "invoiceno": "BK26080099",
+  "payment_method": "CREDIT_CARD",
+  "referenceno": "PAY-998877",
+  "paidamt": 2200,
+  "feeamt": 0,
+  "discount": 0,
+  "note": "Paid via card"
+}</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "PM-S-0001",
+  "message": "Payment successful",
+  "data": {
+    "ticketno": "TK26080099",
+    "status": "CO",
+    "qrcode_url": "https://booking.example.com/b/BK26080099"
+  }
+}</pre>
+            </div>
+          </article>
+
+          <!-- Cancel -->
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-post text-white text-xs font-bold px-2.5 py-1 rounded">POST</span>
+              <code class="text-sm font-mono">/api/v1/booking/cancel</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Cancel (void) a booking. Sets status to <code>VO</code>.</p>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">POST /api/v1/booking/cancel
+X-API-KEY: your-agent-api-key-here
+Content-Type: application/json
+
+{
+  "invoiceno": "BK26080099",
+  "reason": "Customer requested cancellation"
+}</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "BK-S-0003",
+  "message": "Booking canceled successfully"
+}</pre>
+            </div>
+          </article>
+        </section>
+
+        <!-- ===================== PAYMENT ===================== -->
+        <section id="payment" class="space-y-8">
+          <h3 class="text-2xl font-bold text-brand-900 border-b border-slate-200 pb-3">10. Payment</h3>
+
+          <article class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
+            <div class="px-5 py-4 border-b border-slate-100 flex flex-wrap items-center gap-3">
+              <span class="method-get text-white text-xs font-bold px-2.5 py-1 rounded">GET</span>
+              <code class="text-sm font-mono">/api/v1/payment/{invoiceno}</code>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+              <p class="text-slate-600">Retrieve the first payment record linked to a booking invoice number.</p>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">GET /api/v1/payment/BK26080099
+X-API-KEY: your-agent-api-key-here</pre>
+              <h5 class="font-semibold">Example response <span class="text-emerald-600">(200)</span></h5>
+              <pre class="font-mono text-xs bg-slate-900 text-green-300 rounded-lg p-4">{
+  "success": true,
+  "code": "P-S-0004",
+  "message": "",
+  "data": {
+    "id": "uuid-payment",
+    "payment_method": "CREDIT_CARD",
+    "totalamt": 2200,
+    "amount": 2200,
+    "feeamt": 0,
+    "status": "CO",
+    "ispaid": "Y",
+    "booking_id": "019abcde-1234-5678-9abc-def012345678",
+    "paymentno": "PM26080001",
+    "docdate": "2026-07-27",
+    "payment_date": "2026-07-27T14:05:00.000000Z"
+  }
+}</pre>
+            </div>
+          </article>
+        </section>
+
+        <!-- Errors -->
+        <section id="errors">
+          <h3 class="text-2xl font-bold text-brand-900 mb-4">15. Common Response Codes</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm border border-slate-200 rounded-xl overflow-hidden bg-white">
+              <thead class="bg-slate-100 text-left">
+                <tr>
+                  <th class="px-4 py-3">Code</th>
+                  <th class="px-4 py-3">HTTP</th>
+                  <th class="px-4 py-3">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">BK-S-0001</td><td class="px-4 py-2">201</td><td class="px-4 py-2">Booking created</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">BK-S-0003</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Booking canceled</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">BK-S-0004</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Booking detail retrieved</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">BK-E-1001</td><td class="px-4 py-2">400/500</td><td class="px-4 py-2">Invalid / failed booking create</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">BK-E-1003</td><td class="px-4 py-2">404</td><td class="px-4 py-2">Booking not found</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">PM-S-0001</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Payment / complete successful</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">PM-E-1001</td><td class="px-4 py-2">500</td><td class="px-4 py-2">Complete booking failed</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">PM-E-1005</td><td class="px-4 py-2">400</td><td class="px-4 py-2">Invalid complete payload</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">PM-E-1006</td><td class="px-4 py-2">404</td><td class="px-4 py-2">Agent not found (complete override)</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">P-S-0004</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Payment retrieved</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">RT-S-0001</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Route list/detail OK</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">RT-E-1001</td><td class="px-4 py-2">404</td><td class="px-4 py-2">No routes found</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">ST-S-0001</td><td class="px-4 py-2">200</td><td class="px-4 py-2">Station list OK</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">ST-E-1001</td><td class="px-4 py-2">404</td><td class="px-4 py-2">Station not found</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">US-S-0001</td><td class="px-4 py-2">200</td><td class="px-4 py-2">User retrieved</td></tr>
+                <tr class="border-t"><td class="px-4 py-2 font-mono">US-E-1001</td><td class="px-4 py-2">404</td><td class="px-4 py-2">User not found / not owned by agent</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <footer class="border-t border-slate-200 pt-8 pb-16 text-sm text-slate-500">
+          <p>Ferry Admin API v1 Documentation — standalone HTML with Tailwind CDN.</p>
+          <p class="mt-1">Internal <code>/api/v1/back/*</code> endpoints are intentionally excluded from this guide.</p>
+        </footer>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const links = document.querySelectorAll('.sidebar-link');
+    const sections = [...links].map(a => document.querySelector(a.getAttribute('href'))).filter(Boolean);
+
+    function onScroll() {
+      let current = sections[0];
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= 120) current = section;
+      }
+      links.forEach(a => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + current.id);
+      });
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  </script>
+</body>
+</html>
